@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris Cyberpunk Edition</title>
+    <!-- Bootstrap 5 CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome (Iconos) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: #111;
+            --neon-blue: #00f2ff;
+            --neon-pink: #ff00ff;
+            --neon-green: #00ff41;
+            --text-bright: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-bright);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        .cyber-border {
+            border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue), inset 0 0 5px var(--neon-blue);
+        }
+
+        #game-container {
+            position: relative;
+            margin: 20px auto;
+            max-width: 400px;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+            width: 100%;
+            height: auto;
+            image-rendering: pixelated;
+        }
+
+        .hud-panel {
+            background: var(--panel-bg);
+            border-left: 4px solid var(--neon-pink);
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .btn-cyber {
+            background: transparent;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            transition: 0.3s;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .btn-cyber:hover {
+            background: var(--neon-green);
+            color: black;
+            box-shadow: 0 0 15px var(--neon-green);
+        }
+
+        /* Controles Táctiles */
+        .touch-controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 400px;
+            margin: 20px auto;
+        }
+
+        .touch-btn {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid #444;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            color: white;
+            user-select: none;
+        }
+
+        .touch-btn:active {
+            background: var(--neon-blue);
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <!-- Panel Lateral Izquierdo: Stats -->
+        <div class="col-md-3 order-2 order-md-1">
+            <div class="hud-panel shadow">
+                <h5><i class="fas fa-trophy me-2"></i>PUNTOS</h5>
+                <h2 id="score" class="text-info">0</h2>
+            </div>
+            <div class="hud-panel shadow">
+                <h5><i class="fas fa-clock me-2"></i>TIEMPO</h5>
+                <h2 id="timer" class="text-warning">02:00</h2>
+            </div>
+            <div class="hud-panel shadow d-none d-md-block">
+                <h6>CONTROLES</h6>
+                <small class="d-block">Flechas: Mover</small>
+                <small class="d-block">Z / X: Rotar</small>
+                <small class="d-block">Espacio: Caída</small>
+            </div>
+        </div>
+
+        <!-- Centro: Tablero de Juego -->
+        <div class="col-md-4 order-1 order-md-2 text-center">
+            <h1 class="mb-3 text-uppercase" style="letter-spacing: 5px; text-shadow: 0 0 10px var(--neon-blue);">TETRIS</h1>
+            <div id="game-container" class="cyber-border">
+                <canvas id="tetris" width="240" height="400"></canvas>
+                <div id="overlay">
+                    <h2 id="msg-final">¿LISTO?</h2>
+                    <button class="btn btn-cyber mt-3" onclick="startGame()">INICIAR JUEGO</button>
+                    <div class="mt-4 w-75">
+                        <label class="small">Dificultad (Velocidad):</label>
+                        <select id="difficulty" class="form-select form-select-sm bg-dark text-white border-secondary">
+                            <option value="1000">Novato (Lento)</option>
+                            <option value="600" selected>Runner (Normal)</option>
+                            <option value="200">Ciber-Ninja (Rápido)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel Lateral Derecho: Ajustes -->
+        <div class="col-md-3 order-3">
+            <div class="hud-panel shadow">
+                <h5><i class="fas fa-palette me-2"></i>ESTILO</h5>
+                <select id="colorPalette" class="form-select form-select-sm bg-dark text-white border-secondary mb-2">
+                    <option value="classic">Ciberpunk Neon</option>
+                    <option value="grayscale">Monocromo</option>
+                    <option value="retro">GameBoy Retro</option>
+                </select>
+            </div>
+            <!-- Botón para reiniciar/pausar móvil -->
+            <button class="btn btn-outline-danger w-100 mb-3" onclick="location.reload()">REINICIAR</button>
+        </div>
+    </div>
+
+    <!-- Controles Táctiles para Móvil -->
+    <div class="touch-controls d-md-none">
+        <div class="touch-btn" id="ctrl-left"><i class="fas fa-arrow-left"></i></div>
+        <div class="touch-btn" id="ctrl-rotate"><i class="fas fa-sync"></i></div>
+        <div class="touch-btn" id="ctrl-right"><i class="fas fa-arrow-right"></i></div>
+        <div class="touch-btn" id="ctrl-down"><i class="fas fa-arrow-down"></i></div>
+        <div class="touch-btn" style="grid-column: span 2;" id="ctrl-drop">ESPACIO (DROP)</div>
+    </div>
+</div>
+
+<script>
+/** LÓGICA DEL JUEGO **/
+const canvas = document.getElementById('tetris');
+const context = canvas.getContext('2d');
+const scoreElement = document.getElementById('score');
+const timerElement = document.getElementById('timer');
+
+context.scale(20, 20);
+
+// Definición de Piezas
+function createPiece(type) {
+    if (type === 'I') return [[0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0]];
+    if (type === 'L') return [[0, 2, 0], [0, 2, 0], [0, 2, 2]];
+    if (type === 'J') return [[0, 3, 0], [0, 3, 0], [3, 3, 0]];
+    if (type === 'O') return [[4, 4], [4, 4]];
+    if (type === 'Z') return [[5, 5, 0], [0, 5, 5], [0, 0, 0]];
+    if (type === 'S') return [[0, 6, 6], [6, 6, 0], [0, 0, 0]];
+    if (type === 'T') return [[0, 7, 0], [7, 7, 7], [0, 0, 0]];
+}
+
+// Paletas de colores
+const palettes = {
+    classic: [null, '#00f2ff', '#ff00ff', '#00ff41', '#ffff00', '#ff003c', '#7a00ff', '#ff8a00'],
+    grayscale: [null, '#ffffff', '#cccccc', '#999999', '#666666', '#444444', '#bbbbbb', '#eeeeee'],
+    retro: [null, '#8bac0f', '#8bac0f', '#306230', '#306230', '#0f380f', '#0f380f', '#9bbc0f']
+};
+
+let colors = palettes.classic;
+
+// Matriz del tablero (12 ancho x 20 alto)
+function createMatrix(w, h) {
+    const matrix = [];
+    while (h--) matrix.push(new Array(w).fill(0));
+    return matrix;
+}
+
+const arena = createMatrix(12, 20);
+
+const player = {
+    pos: {x: 0, y: 0},
+    matrix: null,
+    score: 0,
+};
+
+// Dibujado
+function draw() {
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    drawMatrix(arena, {x: 0, y: 0});
+    drawMatrix(player.matrix, player.pos);
+}
+
+function drawMatrix(matrix, offset) {
+    matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                context.fillStyle = colors[value];
+                context.fillRect(x + offset.x, y + offset.y, 1, 1);
+                // Efecto borde pieza
+                context.lineWidth = 0.05;
+                context.strokeStyle = 'white';
+                context.strokeRect(x + offset.x, y + offset.y, 1, 1);
+            }
+        });
+    });
+}
+
+// Colisiones
+function collide(arena, player) {
+    const [m, o] = [player.matrix, player.pos];
+    for (let y = 0; y < m.length; ++y) {
+        for (let x = 0; x < m[y].length; ++x) {
+            if (m[y][x] !== 0 && (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Fusionar pieza con tablero
+function merge(arena, player) {
+    player.matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                arena[y + player.pos.y][x + player.pos.x] = value;
+            }
+        });
+    });
+}
+
+// Rotación
+function rotate(matrix, dir) {
+    for (let y = 0; y < matrix.length; ++y) {
+        for (let x = 0; x < y; ++x) {
+            [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+        }
+    }
+    if (dir > 0) matrix.forEach(row => row.reverse());
+    else matrix.reverse();
+}
+
+function playerRotate(dir) {
+    const pos = player.pos.x;
+    let offset = 1;
+    rotate(player.matrix, dir);
+    while (collide(arena, player)) {
+        player.pos.x += offset;
+        offset = -(offset + (offset > 0 ? 1 : -1));
+        if (offset > player.matrix[0].length) {
+            rotate(player.matrix, -dir);
+            player.pos.x = pos;
+            return;
+        }
+    }
+}
+
+// Movimiento y caída
+function playerDrop() {
+    player.pos.y++;
+    if (collide(arena, player)) {
+        player.pos.y--;
+        merge(arena, player);
+        playerReset();
+        arenaSweep();
+        updateScore();
+    }
+    dropCounter = 0;
+}
+
+function playerMove(dir) {
+    player.pos.x += dir;
+    if (collide(arena, player)) {
+        player.pos.x -= dir;
+    }
+}
+
+function playerReset() {
+    const pieces = 'ILJOTSZ';
+    player.matrix = createPiece(pieces[pieces.length * Math.random() | 0]);
+    player.pos.y = 0;
+    player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+    
+    if (collide(arena, player)) {
+        gameOver();
+    }
+}
+
+function arenaSweep() {
+    let rowCount = 1;
+    outer: for (let y = arena.length - 1; y > 0; --y) {
+        for (let x = 0; x < arena[y].length; ++x) {
+            if (arena[y][x] === 0) continue outer;
+        }
+        const row = arena.splice(y, 1)[0].fill(0);
+        arena.unshift(row);
+        ++y;
+        player.score += rowCount * 10;
+        rowCount *= 2;
+    }
+}
+
+function updateScore() {
+    scoreElement.innerText = player.score;
+}
+
+// Loop Principal
+let dropCounter = 0;
+let dropInterval = 1000;
+let lastTime = 0;
+let isPaused = true;
+let timeLeft = 120; // 2 minutos
+
+function update(time = 0) {
+    if (isPaused) return;
+
+    const deltaTime = time - lastTime;
+    lastTime = time;
+
+    dropCounter += deltaTime;
+    if (dropCounter > dropInterval) {
+        playerDrop();
+    }
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+// Temporizador
+let timerId;
+function startTimer() {
+    timerId = setInterval(() => {
+        if (isPaused) return;
+        timeLeft--;
+        let mins = Math.floor(timeLeft / 60);
+        let secs = timeLeft % 60;
+        timerElement.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        
+        if (timeLeft <= 0) {
+            gameOver("TIEMPO AGOTADO");
+        }
+    }, 1000);
+}
+
+function startGame() {
+    // Ajustes de dificultad
+    dropInterval = parseInt(document.getElementById('difficulty').value);
+    colors = palettes[document.getElementById('colorPalette').value];
+    
+    document.getElementById('overlay').classList.add('hidden');
+    isPaused = false;
+    player.score = 0;
+    timeLeft = 120;
+    updateScore();
+    arena.forEach(row => row.fill(0));
+    playerReset();
+    startTimer();
+    update();
+}
+
+function gameOver(msg = "GAME OVER") {
+    isPaused = true;
+    clearInterval(timerId);
+    document.getElementById('msg-final').innerText = msg;
+    document.getElementById('overlay').classList.remove('hidden');
+}
+
+// Controles Teclado
+document.addEventListener('keydown', event => {
+    if (isPaused) return;
+    if (event.keyCode === 37) playerMove(-1); // Left
+    else if (event.keyCode === 39) playerMove(1);  // Right
+    else if (event.keyCode === 40) playerDrop();   // Down
+    else if (event.keyCode === 90) playerRotate(-1); // Z
+    else if (event.keyCode === 88) playerRotate(1);  // X
+    else if (event.keyCode === 32) { // Space (Hard Drop)
+        while(!collide(arena, player)) { player.pos.y++; }
+        player.pos.y--;
+        playerDrop();
+    }
+});
+
+// Soporte Mouse (Arrastrar y Click)
+let isDragging = false;
+canvas.addEventListener('mousedown', () => isDragging = false);
+canvas.addEventListener('mousemove', (e) => {
+    if (isPaused) return;
+    isDragging = true;
+    // Lógica simplificada: mover hacia donde esté el mouse relativo al centro
+    const rect = canvas.getBoundingClientRect();
+    const root = document.documentElement;
+    const mouseX = e.clientX - rect.left;
+    const blockWidth = rect.width / 12;
+    const targetX = Math.floor(mouseX / blockWidth);
+    if(targetX > player.pos.x) playerMove(1);
+    else if(targetX < player.pos.x) playerMove(-1);
+});
+canvas.addEventListener('click', () => {
+    if (!isDragging && !isPaused) playerRotate(1);
+});
+
+// Controles Táctiles (Mobile)
+const bindTouch = (id, fn) => {
+    document.getElementById(id).addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        fn();
+    });
+};
+
+bindTouch('ctrl-left', () => playerMove(-1));
+bindTouch('ctrl-right', () => playerMove(1));
+bindTouch('ctrl-down', () => playerDrop());
+bindTouch('ctrl-rotate', () => playerRotate(1));
+bindTouch('ctrl-drop', () => {
+    while(!collide(arena, player)) { player.pos.y++; }
+    player.pos.y--;
+    playerDrop();
+});
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
